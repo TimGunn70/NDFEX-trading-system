@@ -12,6 +12,5 @@ pnl.txt
 .vscode/
 .idea/
 .cache/
-docs/ARCHITECTURE.md
 CLAUDE.md
 config/bot.toml
