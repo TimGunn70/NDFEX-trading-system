@@ -74,6 +74,8 @@ so fills can go unread and the position goes stale (C4 in AUDIT.md). Eventually,
 three threads: one for market data, one for strategy, and an order entry reader that processes fills, with each 
 piece of the current state owned by a single thread. 
 
+The full design, including why the original structure failed and who owns each piece of state, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 
 ---
 
