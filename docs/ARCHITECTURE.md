@@ -18,12 +18,24 @@ fills are not processed.
 
 ### 2.1 Why it fails
 
-<!-- Prompt: pick the two or three findings that are consequences of the
-     *structure*, not of a typo. C4 is the obvious one. Explain the causal
-     chain: no reader thread -> fills queue in the socket buffer -> the
-     "sell until flat" loop polls a position that cannot change -> oversell.
+Finding C4 presents a major issue: fills are only read while blocked. There is no thread dedicated
+to reading the TCP socket, so a FILL is only processed when some thread happens to be inside
+`wait_for_response()`. The arb's exit loop sends a SELL, which returns on the ACK, then sleeps and
+reads the position. During the sleep the fill sits unread in the kernel's receive buffer, so the
+position is stale. The loop sells again, and with 10 UNDY it can sell up to 50, leaving the bot
+short 40 with no hedge.
 
-     This section is the one you will actually be asked about. -->
+Another major shortcoming of the current architecture is described by MM3. In the competition version,
+there is only one fill callback for the two separate strategies. OEClient stores a single fill
+handler, so whichever strategy registers last receives every fill, and the other's records go
+stale. The team worked around this by relying on construction order and merging both strategies
+into a single run_with_mm loop, coupling them by accident rather than by design.
+
+Furthermore, finding MM2 explains another structural failure of the bot: blocking cancel then replace.
+Each requote involves four blocking, sequential round trips on the strategy thread: cancel bid, cancel ask,
+place bid, place ask. During that sequence the MM is briefly one-sided or fully absent from the book.
+In addition, the requote is triggered by a mid move, so the quote still resting is priced off the old mid.
+After an up move, the old ask sits below the fair value and gets picked off by better informed traders.
 
 ## 3. Target design
 
