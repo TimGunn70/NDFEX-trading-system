@@ -68,7 +68,7 @@ for anything related to running/testing Linux on my personal machine.
 
 ## Architecture
 
-The bot currently runs two threads: one that tracks market data, and the other that keeps track of PnL. Order
+The bot currently runs two worker threads: one that tracks market data, and the other that keeps track of PnL. Order
 entry has no thread of its own. Exchange replies are only read when the code is blocked in wait_for_response(),
 so fills can go unread and the position goes stale (C4 in AUDIT.md). Eventually, the design will contain 
 three threads: one for market data, one for strategy, and an order entry reader that processes fills, with each 

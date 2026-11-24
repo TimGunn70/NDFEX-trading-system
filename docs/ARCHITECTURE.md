@@ -1,31 +1,20 @@
 # Architecture
 
-> **Skeleton.** Headings and prompts only — the substance is yours to write.
-> Delete each prompt as you answer it. If you cannot answer one, that is the
-> part of the design you do not yet understand, which is exactly what an
-> interviewer will find.
-
 ## 1. What the system does
 
 Market data arrives via UDP multicast and orders are sent to the exchange through TCP.
 There are two planned strategies: market making on BLUE and GOLD, and create/redeem
 arbitrage on the UNDY ETF and its underlyings. When the basket of underlyings costs less than UNDY,
-the arb buys the underlyings, sells UNDY, and calls create to swap one for the other, ending flat. 
+the arb buys the underlyings, sells UNDY, and calls create to swap one for the other, ending flat.
 When UNDY costs less than the basket, it buys UNDY, calls redeem, and sells the underlyings.
 
 ## 2. Current design (as inherited)
 
-<!-- Prompt: draw the real thing, not the intended thing. One process, how many
-     threads actually exist, and which of them touches which state.
-
-     Facts to anchor it:
-       - main.cpp spawns an MD listener thread and a PnL printer thread.
-       - No strategy thread exists at all (AUDIT.md S1).
-       - Fills are only drained while a caller is blocked inside
-         OEClient::wait_for_response() (C4).
-
-     Then answer: where does market data enter, where do orders leave, and at
-     what point does a fill become a position change? -->
+The inherited bot runs three threads: `main`, `md_thread`, and `pnl_thread`. After setup, `main`
+sits idle in `join()`. Market data enters on md_thread, which updates the order books. Orders
+leave through `OEClient::send_raw()` over TCP. A fill only becomes a position change when
+some thread is blocked inside `wait_for_response()`. Since `ETFArb` currently does not run,
+fills are not processed.
 
 ### 2.1 Why it fails
 
