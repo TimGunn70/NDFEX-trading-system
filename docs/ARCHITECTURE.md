@@ -39,68 +39,33 @@ After an up move, the old ask sits below the fair value and gets picked off by b
 
 ## 3. Target design
 
-<!-- Prompt: three threads — MD listener, strategy, OE reader. For each one,
-     state: what it owns exclusively, what it reads, and what it is forbidden
-     from touching. If two threads can write the same bytes, say why that is
-     safe or change the design. -->
+The target design runs three threads: MD listener, strategy, and OE reader. A dedicated OE reader thread does nothing but read the TCP socket, so fills are processed as soon as they arrive rather than only while a caller is blocked (C4). Every piece of mutable state has exactly one writing thread, and threads communicate through a queue or a published snapshot, so no two threads write the same data (M1).
 
 ### 3.1 Thread ownership table
 
 | Thread | Owns (sole writer) | Reads | Never touches |
 |---|---|---|---|
-| MD listener | | | |
-| Strategy | | | |
-| OE reader | | | |
+| MD listener | UDP sockets, order books, top of book snapshot | - | positions, PnL, order records, TCP socket, both ends of the fill queue |
+| Strategy | positions, PnL, order records, TCP socket (write side), fill queue (pop end) | top of book snapshot | order books, UDP sockets, TCP socket (read side) |
+| OE reader | TCP socket (read side), fill queue (push end) | - | positions, PnL, order records, order books, UDP sockets, TCP socket (write side) |
 
-<!-- Prompt: fill this in before writing any threading code. If a cell is hard
-     to fill, the design is not finished. -->
 
 ### 3.2 Queues between threads
 
-<!-- Prompt: for each edge in the diagram — what type, what capacity, and what
-     happens when it is full. "It won't fill up" is not an answer; say what the
-     code does when it does.
-
-     Be able to defend: why SPSC rather than a mutex + condition_variable? What
-     is the actual measured or argued cost you are avoiding? An interviewer who
-     hears "lock-free is faster" and nothing else will push, so have the real
-     reason ready — or admit a mutex would be fine here and say why you still
-     chose otherwise. -->
+Open: to be written with the threading rework.
 
 ### 3.3 Top-of-book publication
 
-<!-- Prompt: M2 says five independent atomics can be read in inconsistent
-     combinations. Describe the replacement.
-
-     If you choose a seqlock: write the exact store/load ordering and say which
-     memory_order each operation needs and why. If you choose a single atomic
-     snapshot struct: say whether it is lock-free on arm64 at that size, and how
-     you checked rather than assumed. -->
+Open: to be written with the threading rework.
 
 ## 4. Order lifecycle
 
-<!-- Prompt: the state machine. States, the events that move between them, and
-     the transitions that must be rejected.
-
-     The bug this replaces: ACK was treated as a fill (C2), so a resting order
-     counted as hedged. State the invariant that makes that impossible to write
-     again, not just the corrected code. -->
-
-```
-<!-- states and transitions -->
-```
+Open: to be written with the order state machine (C2, C3, C5–C7).
 
 ## 5. Failure handling
 
-<!-- Prompt: one line each for what the system does when —
-       - a market-data sequence number gaps (P1)
-       - the OE socket dies mid-write (P3)
-       - a request gets no response at all (C5)
-       - SIGINT arrives with live orders resting (P4)
-       - local position disagrees with the exchange (P5) -->
+Open: to be written with the robustness work (P1, P3–P5)
 
 ## 6. What I would do differently with more time
 
-<!-- Prompt: name the shortcuts honestly. This section is worth more in an
-     interview than the rest of the document, because it is the one they cannot
-     predict. Include at least one thing you got wrong and had to back out. -->
+Open
