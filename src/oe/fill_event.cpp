@@ -22,10 +22,11 @@ FillEvent make_fill_event(const ndfex::oe::order_fill& msg, uint64_t recv_ns) {
 
 bool try_make_fill_event(const char* buf, size_t len, uint64_t recv_ns,
                          FillEvent& out) {
-    // Ported from oe_client.cpp, which casts the socket buffer to order_fill
-    // without consulting the frame length at all. test_fill_event fails
-    // against this on purpose.
-    (void)len;
+    // Checked before the copy, not after: memcpy reads sizeof(order_fill)
+    // bytes regardless of what the frame actually holds, so a truncated FILL
+    // would pull whatever follows it in the socket buffer into an order_id,
+    // a quantity and a price, and book it as a real fill.
+    if (len < sizeof(ndfex::oe::order_fill)) return false;
 
     ndfex::oe::order_fill msg;
     std::memcpy(&msg, buf, sizeof(msg));
