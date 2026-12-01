@@ -151,3 +151,16 @@ target_include_directories(test_spsc_queue PRIVATE
 # The overflow test forks and expects the child to abort. If the fatal path
 # ever hangs instead, fail fast rather than waiting out the CI timeout.
 set_tests_properties(test_spsc_queue PROPERTIES TIMEOUT 10)
+
+# C4/M1 - the queue under two real threads. This is the target that justifies
+# the atomics; the single-threaded file cannot. Build it under ENABLE_TSAN as
+# well as the default ASan configuration, and believe the TSan run.
+ndfex_test_case(test_spsc_queue_threaded
+    test_spsc_queue_threaded.cpp
+)
+target_include_directories(test_spsc_queue_threaded PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/common
+)
+# TSan slows this down by roughly an order of magnitude, and a deadlock from a
+# botched wait loop would otherwise hang until the job-level timeout.
+set_tests_properties(test_spsc_queue_threaded PROPERTIES TIMEOUT 120)
