@@ -128,20 +128,31 @@ bool OEClient::wait_for_response() {
             return false;
 
         } else if (hdr->msg_type == (uint8_t)ndfex::oe::MSG_TYPE::FILL) {
-            auto* fill = reinterpret_cast<ndfex::oe::order_fill*>(buf);
-            bool closed = (fill->flags == (uint8_t)ndfex::oe::FILL_FLAGS::CLOSED);
+            // recv_ns is 0 here on purpose. This path only reaches a fill
+            // while some caller happens to be blocked in wait_for_response,
+            // which is finding C4 itself, so there is no arrival time worth
+            // recording. The OE reader thread stamps it for real.
+            FillEvent ev;
+            if (!try_make_fill_event(buf, len, 0, ev)) {
+                std::cerr << "OE FILL frame too short: len=" << len
+                          << " need=" << sizeof(ndfex::oe::order_fill)
+                          << std::endl;
+                continue;  // TODO(C7): a malformed frame should be fatal, not skipped
+            }
 
-            std::cout << "Filled! order_id=" << fill->order_id
-                      << " qty=" << fill->quantity
-                      << " price=" << fill->price << std::endl;
+            const bool closed =
+                (ev.flags == (uint8_t)ndfex::oe::FILL_FLAGS::CLOSED);
+
+            std::cout << "Filled! order_id=" << ev.order_id
+                      << " qty=" << ev.qty
+                      << " price=" << ev.price << std::endl;
 
             if (on_fill_cb_) {
-                on_fill_cb_(FillEvent{fill->order_id, fill->quantity,
-                                      fill->price, closed});
+                on_fill_cb_(ev);
             }
 
             if (closed) {
-                live_orders_.erase(fill->order_id);
+                live_orders_.erase(ev.order_id);
                 std::cout << "Order fully filled and closed." << std::endl;
                 return true;
             }

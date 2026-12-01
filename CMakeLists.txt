@@ -87,6 +87,7 @@ add_library(ndfex_core STATIC
     src/md/snapshot_parser.cpp
     src/md/symbol_manager.cpp
     src/oe/etf_client.cpp
+    src/oe/fill_event.cpp
     src/oe/oe_client.cpp
     src/oe/oe_framing.cpp
     src/strategy/etf_arb.cpp

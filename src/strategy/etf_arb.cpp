@@ -18,7 +18,7 @@ ETFArb::ETFArb(SymbolManager& sm, OEClient& oe, ETFClient& etf,
             sm_.on_fill(arb_it->second.first,
                         arb_it->second.second,
                         f.qty, f.price);
-            if (f.closed) order_map_.erase(arb_it);
+            if (f.flags == (uint8_t)ndfex::oe::FILL_FLAGS::CLOSED) order_map_.erase(arb_it);
             return;
         }
 
@@ -28,7 +28,7 @@ ETFArb::ETFArb(SymbolManager& sm, OEClient& oe, ETFClient& etf,
             sm_.on_fill(mm_it->second.first,
                         mm_it->second.second,
                         f.qty, f.price);
-            if (f.closed) mm_order_map_.erase(mm_it);
+            if (f.flags == (uint8_t)ndfex::oe::FILL_FLAGS::CLOSED) mm_order_map_.erase(mm_it);
             return;
         }
 

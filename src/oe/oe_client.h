@@ -6,14 +6,7 @@
 #include <string>
 #include "oe_messages.h"
 #include "iorder_sender.h"
-
-
-struct FillEvent {
-    uint64_t order_id;
-    uint32_t qty;
-    int32_t  price;
-    bool     closed; // true = order fully filled or otherwise closed
-};
+#include "fill_event.h"
 
 class OEClient : public IOrderSender {
 public:
