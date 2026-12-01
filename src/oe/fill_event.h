@@ -2,7 +2,17 @@
 
 #include <cstdint>
 
-#include "oe_messages.h"
+// Forward declared rather than included. oe_messages.h pulls in messages.h,
+// whose file-scope MAGIC_NUMBER globals are the strict-aliasing UB of finding
+// M3 and get their own copy in every translation unit that sees them. Only
+// make_fill_event's parameter needs the type, and a reference parameter is
+// satisfied by a declaration, so consumers that just want FillEvent do not
+// pay for it. The definition is included in fill_event.cpp.
+namespace ndfex {
+namespace oe {
+struct order_fill;
+}  // namespace oe
+}  // namespace ndfex
 
 // A fill as it crosses from the OE reader thread to the strategy thread.
 //

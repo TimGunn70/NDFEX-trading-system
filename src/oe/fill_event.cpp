@@ -1,5 +1,7 @@
 #include "fill_event.h"
 
+#include "oe_messages.h"
+
 FillEvent make_fill_event(const ndfex::oe::order_fill& msg, uint64_t recv_ns) {
     FillEvent ev;
     ev.order_id = msg.order_id;
