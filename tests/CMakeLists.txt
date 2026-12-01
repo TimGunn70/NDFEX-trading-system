@@ -135,3 +135,16 @@ target_include_directories(test_fill_event PRIVATE
     ${CMAKE_SOURCE_DIR}/src/oe
 )
 set_tests_properties(test_fill_event PROPERTIES TIMEOUT 10)
+
+# C4/M1 - the SPSC queue between the OE reader and the strategy. Header only,
+# so there is no source to list. Single-threaded tests only; the TSan stress
+# test is a separate target added with ENABLE_TSAN.
+ndfex_test_case(test_spsc_queue
+    test_spsc_queue.cpp
+)
+target_include_directories(test_spsc_queue PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/common
+)
+# The overflow test forks and expects the child to abort. If the fatal path
+# ever hangs instead, fail fast rather than waiting out the CI timeout.
+set_tests_properties(test_spsc_queue PROPERTIES TIMEOUT 10)
