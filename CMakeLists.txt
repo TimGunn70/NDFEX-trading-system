@@ -23,7 +23,14 @@ find_package(Threads REQUIRED)
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+option(ENABLE_TSAN "Build with ThreadSanitizer (cannot be combined with ASan)" OFF)
+
+# ASan/UBSan default ON in Debug, but not when TSan was asked for: the two
+# cannot share a process, so a TSan build has to turn the others off. Doing it
+# through the default (rather than overriding an explicit -DENABLE_SANITIZERS=ON)
+# means `cmake -DENABLE_TSAN=ON` just works, while asking for both is still an
+# error rather than one silently winning.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT ENABLE_TSAN)
     set(_sanitizers_default ON)
 else()
     set(_sanitizers_default OFF)
@@ -31,6 +38,14 @@ endif()
 option(ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer"
        ${_sanitizers_default})
 option(WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+if(ENABLE_TSAN AND ENABLE_SANITIZERS)
+    message(FATAL_ERROR
+        "ENABLE_TSAN and ENABLE_SANITIZERS are mutually exclusive. ThreadSanitizer "
+        "and AddressSanitizer use incompatible runtimes and shadow-memory layouts, "
+        "so a program cannot be built with both. Configure a separate build "
+        "directory: cmake -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DENABLE_TSAN=ON")
+endif()
 
 # ---------------------------------------------------------------------------
 # ndfex_warnings — an interface target carrying the warning flags.
@@ -72,6 +87,29 @@ if(ENABLE_SANITIZERS)
 endif()
 
 # ---------------------------------------------------------------------------
+# ndfex_tsan - interface target carrying ThreadSanitizer flags.
+# ---------------------------------------------------------------------------
+# Separate target rather than more flags on ndfex_sanitizers, so the two can
+# never be linked into one binary by accident. Like ASan, the flags must reach
+# both the compile and the link step.
+#
+# -O1 on purpose: TSan is slow enough that an unoptimised build makes a stress
+# test painful, and -O1 keeps frame pointers and inlining tame enough that the
+# reports still name real functions.
+add_library(ndfex_tsan INTERFACE)
+if(ENABLE_TSAN)
+    target_compile_options(ndfex_tsan INTERFACE
+        -fsanitize=thread
+        -fno-omit-frame-pointer
+        -O1
+        -g
+    )
+    target_link_options(ndfex_tsan INTERFACE
+        -fsanitize=thread
+    )
+endif()
+
+# ---------------------------------------------------------------------------
 # ndfex_core — the library under test
 # ---------------------------------------------------------------------------
 # NOTE: exposure_tracker.{h,cpp} are deliberately NOT listed. exposure_tracker.h
@@ -106,7 +144,7 @@ target_include_directories(ndfex_core PUBLIC
 
 target_link_libraries(ndfex_core
     PUBLIC  Threads::Threads
-    PRIVATE ndfex_warnings ndfex_sanitizers
+    PRIVATE ndfex_warnings ndfex_sanitizers ndfex_tsan
 )
 
 # Sanitizer flags must be PUBLIC in effect: a target linking an ASan-built
@@ -118,7 +156,7 @@ target_link_libraries(ndfex_core
 # bot — the executable
 # ---------------------------------------------------------------------------
 add_executable(bot src/main.cpp)
-target_link_libraries(bot PRIVATE ndfex_core ndfex_warnings ndfex_sanitizers)
+target_link_libraries(bot PRIVATE ndfex_core ndfex_warnings ndfex_sanitizers ndfex_tsan)
 
 # ---------------------------------------------------------------------------
 # Tests

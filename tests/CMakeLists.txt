@@ -8,7 +8,7 @@
 function(ndfex_test_case name)
     add_executable(${name} test_main.cpp ${ARGN})
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(${name} PRIVATE ndfex_warnings ndfex_sanitizers Threads::Threads)
+    target_link_libraries(${name} PRIVATE ndfex_warnings ndfex_sanitizers ndfex_tsan Threads::Threads)
     target_compile_definitions(${name} PRIVATE
         FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     )
@@ -24,8 +24,11 @@ function(ndfex_test_case name)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         set(_asan_opts "${_asan_opts}:detect_leaks=1")
     endif()
+    # halt_on_error makes TSan stop at the first race. Without it TSan prints
+    # the report and carries on, and while it does still exit non-zero, a
+    # reported race is not something to keep running a stress test through.
     set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "ASAN_OPTIONS=${_asan_opts};UBSAN_OPTIONS=print_stacktrace=1"
+        ENVIRONMENT "ASAN_OPTIONS=${_asan_opts};UBSAN_OPTIONS=print_stacktrace=1;TSAN_OPTIONS=halt_on_error=1"
     )
 endfunction()
 
