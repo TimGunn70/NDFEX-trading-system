@@ -60,6 +60,18 @@ std::string to_str(const T& value) {
     return os.str();
 }
 
+// uint8_t and int8_t are character types, so the generic overload streams them
+// as text — a protocol flag byte of 1 prints as an unprintable control
+// character, and 0 prints as nothing at all. Both are common in this codebase
+// (FILL_FLAGS, ORDER_FLAGS, msg_type), so promote them to a number instead.
+inline std::string to_str(unsigned char value) {
+    return to_str(static_cast<unsigned int>(value));
+}
+
+inline std::string to_str(signed char value) {
+    return to_str(static_cast<int>(value));
+}
+
 inline int run_all() {
     int failed_tests = 0;
     for (const TestCase& tc : registry()) {
