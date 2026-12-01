@@ -8,6 +8,7 @@
 
 #include <cstring>
 #include <type_traits>
+#include <vector>
 
 #include "fill_event.h"
 #include "oe_messages.h"
@@ -95,4 +96,72 @@ TEST(fill_event_is_trivially_copyable) {
     static_assert(std::is_trivially_destructible<FillEvent>::value,
                   "SpscQueue must be able to overwrite a slot without destruction");
     EXPECT_TRUE(std::is_trivially_copyable<FillEvent>::value);
+}
+
+// ---------------------------------------------------------------------------
+// try_make_fill_event - the length guard on the byte-level entry point.
+//
+// P2 class, OE side. oe_client.cpp reads a FILL frame out of the socket buffer
+// and casts it to order_fill without ever checking that the frame is long
+// enough to hold one. A truncated frame is therefore read as a full 33 bytes,
+// and whatever happened to be in the tail becomes an order_id, a quantity and
+// a price that get booked as a real fill.
+//
+// The buffers below are sized to exactly `len` and heap allocated on purpose:
+// an over-read runs off the end of the allocation where ASan can see it,
+// rather than into a reused stack array where it would be silent.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::vector<char> frame_bytes(size_t len, uint8_t flags) {
+    const ndfex::oe::order_fill msg = wire_fill(0xABCDEF01ULL, 5, 777, flags);
+    std::vector<char> buf(len);
+    std::memcpy(buf.data(), &msg, len < sizeof(msg) ? len : sizeof(msg));
+    return buf;
+}
+
+}  // namespace
+
+TEST(try_make_fill_event_rejects_truncated_frame) {
+    const size_t full = sizeof(ndfex::oe::order_fill);
+    FillEvent out;
+    std::memset(&out, 0xAA, sizeof(out));
+    const FillEvent before = out;
+
+    std::vector<char> buf = frame_bytes(full - 1, 0);
+    EXPECT_FALSE(try_make_fill_event(buf.data(), buf.size(), 99, out));
+
+    // A rejected frame must leave the caller's event alone, not half-fill it.
+    EXPECT_EQ(std::memcmp(&out, &before, sizeof(out)), 0);
+}
+
+TEST(try_make_fill_event_rejects_empty_frame) {
+    FillEvent out;
+    EXPECT_FALSE(try_make_fill_event(nullptr, 0, 99, out));
+}
+
+TEST(try_make_fill_event_accepts_exact_size) {
+    const size_t full = sizeof(ndfex::oe::order_fill);
+    std::vector<char> buf = frame_bytes(full, 2);
+    FillEvent out;
+
+    EXPECT_TRUE(try_make_fill_event(buf.data(), buf.size(), 99, out));
+    EXPECT_EQ(out.order_id, 0xABCDEF01ULL);
+    EXPECT_EQ(out.qty, 5u);
+    EXPECT_EQ(out.price, 777);
+    EXPECT_EQ(out.flags, 2);
+    EXPECT_EQ(out.recv_ns, 99u);
+}
+
+// A frame longer than the struct is legal: the protocol may grow, and
+// read_frame hands over whatever hdr.length said. Trailing bytes are ignored.
+TEST(try_make_fill_event_accepts_oversize_frame) {
+    const size_t full = sizeof(ndfex::oe::order_fill);
+    std::vector<char> buf = frame_bytes(full + 16, 1);
+    FillEvent out;
+
+    EXPECT_TRUE(try_make_fill_event(buf.data(), buf.size(), 7, out));
+    EXPECT_EQ(out.order_id, 0xABCDEF01ULL);
+    EXPECT_EQ(out.flags, 1);
 }

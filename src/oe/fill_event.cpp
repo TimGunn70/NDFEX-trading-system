@@ -1,5 +1,7 @@
 #include "fill_event.h"
 
+#include <cstring>
+
 #include "oe_messages.h"
 
 FillEvent make_fill_event(const ndfex::oe::order_fill& msg, uint64_t recv_ns) {
@@ -16,4 +18,17 @@ FillEvent make_fill_event(const ndfex::oe::order_fill& msg, uint64_t recv_ns) {
     ev.flags    = msg.flags;
     ev.recv_ns  = recv_ns;
     return ev;
+}
+
+bool try_make_fill_event(const char* buf, size_t len, uint64_t recv_ns,
+                         FillEvent& out) {
+    // Ported from oe_client.cpp, which casts the socket buffer to order_fill
+    // without consulting the frame length at all. test_fill_event fails
+    // against this on purpose.
+    (void)len;
+
+    ndfex::oe::order_fill msg;
+    std::memcpy(&msg, buf, sizeof(msg));
+    out = make_fill_event(msg, recv_ns);
+    return true;
 }

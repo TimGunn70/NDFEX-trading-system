@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // Forward declared rather than included. oe_messages.h pulls in messages.h,
@@ -34,3 +35,10 @@ struct FillEvent {
 // caller so the timestamp records when the frame came off the socket rather
 // than when anyone got around to converting it.
 FillEvent make_fill_event(const ndfex::oe::order_fill& msg, uint64_t recv_ns);
+
+// Byte-level entry point, for callers holding a frame straight off the socket.
+// Returns false and leaves `out` untouched if len is too short to hold an
+// order_fill; a truncated frame must never become a half-populated fill. A
+// longer frame is accepted and the trailing bytes ignored.
+bool try_make_fill_event(const char* buf, size_t len, uint64_t recv_ns,
+                         FillEvent& out);
