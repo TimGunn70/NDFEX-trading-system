@@ -123,3 +123,15 @@ target_include_directories(test_send_all PRIVATE
     ${CMAKE_SOURCE_DIR}/src/oe
 )
 set_tests_properties(test_send_all PROPERTIES TIMEOUT 20)
+
+# C4/M1 - the fill event crossing the OE reader -> strategy queue. Pure
+# conversion over a wire struct, no sockets and no threads yet.
+ndfex_test_case(test_fill_event
+    test_fill_event.cpp
+    ${CMAKE_SOURCE_DIR}/src/oe/fill_event.cpp
+)
+target_include_directories(test_fill_event PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/common
+    ${CMAKE_SOURCE_DIR}/src/oe
+)
+set_tests_properties(test_fill_event PROPERTIES TIMEOUT 10)
